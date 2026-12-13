@@ -81,14 +81,16 @@ pipeline {
     stage('Deploy production') {
       steps {
         sshagent(['dmz010-ssh']) {
-          sh '''
-            docker save $IMAGE | ssh -o StrictHostKeyChecking=no $DEPLOY docker load
-            ssh -o StrictHostKeyChecking=no $DEPLOY \
-              "docker rm -f $APP || true; docker run -d --name $APP --restart unless-stopped -p 127.0.0.1:$PORT:$CPORT $IMAGE"
-          '''
+          withCredentials([string(credentialsId: 'rise-db-password', variable: 'DBPW')]) {
+            sh '''
+              docker save $IMAGE | ssh -o StrictHostKeyChecking=no $DEPLOY docker load
+              CONN="Server=192.0.2.20;Port=3306;Database=rise_db;User=rise_usr;Password=$DBPW;"
+              ssh -o StrictHostKeyChecking=no $DEPLOY \
+                "docker rm -f $APP || true; docker run -d --name $APP --restart unless-stopped -p 127.0.0.1:$PORT:$CPORT -e 'ConnectionStrings__DatabaseConnection=$CONN' -e ASPNETCORE_ENVIRONMENT=Development $IMAGE"
+            '''
+          }
         }
       }
     }
   }
 }
-
